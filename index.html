@@ -2176,6 +2176,32 @@ function wireSettingsEvents() {
 /* =========================================================================
    17. INIT
    ========================================================================= */
+// Lets an iOS Shortcut (or any external trigger) set today's step count by
+// opening the app with ?steps=1234 in the URL — e.g. a Shortcut that reads
+// today's Health step count and opens this page. We only ever apply this to
+// "today" (the device's current date), never to whatever day the app might
+// otherwise be showing, and we scrub the query string afterward so a saved
+// Shortcut/bookmark can't silently re-apply a stale number on a later visit
+// that wasn't actually triggered by the Shortcut (e.g. Safari restoring the
+// tab). Malformed or missing values are ignored — manual entry still works.
+function applyStepsFromUrl() {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    if (!params.has("steps")) return;
+    var n = parseInt(params.get("steps"), 10);
+    var todayKey = toDateKey(new Date());
+    if (!isNaN(n) && n >= 0) {
+      stepsModule.setSteps(todayKey, n);
+      showToast("Steps updated: " + Math.max(STEPS_MIN, Math.min(STEPS_MAX, n)).toLocaleString(), "success");
+    }
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  } catch (e) {
+    // Ignore malformed query strings.
+  }
+}
+
 function initDbAndRender() {
   return db.openDB().then(function () {
     appState.settings = settingsModule.getSettings();
@@ -2192,6 +2218,7 @@ function initDbAndRender() {
 
 function init() {
   cacheEls();
+  applyStepsFromUrl();
   wireHomeEvents();
   wireAddEditEvents();
   wireSettingsEvents();
