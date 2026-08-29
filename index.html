@@ -687,7 +687,7 @@ input.input-error {
       </div>
     </div>
 
-    <p style="text-align:center; opacity:0.55; font-weight:700; font-size:var(--fs-sm); margin-top:var(--space-4);">App version: 2026-08-29-2</p>
+    <p style="text-align:center; opacity:0.55; font-weight:700; font-size:var(--fs-sm); margin-top:var(--space-4);">App version: 2026-08-29-3</p>
   </div>
 
   <input type="file" id="mainPhotoInput" accept="image/*" class="hidden">
@@ -721,10 +721,12 @@ var MAX_EXTRA_FOOD_PHOTOS = 3; // plus the main photo = up to 4 photos of the sa
 // Gemini model: primary constant, with a documented fallback used
 // automatically if the primary model 404s (e.g. it has been retired).
 // If both stop working, update MODEL_PRIMARY to whatever the current
-// Gemini flash model id is. (gemini-2.0-flash was retired by Google on
-// 1 June 2026, hence gemini-2.5-flash-lite as the fallback below.)
-var MODEL_PRIMARY = "gemini-2.5-flash";
-var MODEL_FALLBACK = "gemini-2.5-flash-lite";
+// Gemini flash model id is. (Google moved new API-key accounts off the
+// whole Gemini 2.x line onto Gemini 3.x — confirmed by a live "no longer
+// available to new users" error on gemini-2.5-flash-lite as of 29 Aug
+// 2026 — hence the 3.5 models below.)
+var MODEL_PRIMARY = "gemini-3.5-flash";
+var MODEL_FALLBACK = "gemini-3.5-flash-lite";
 var GEMINI_ENDPOINT_TEMPLATE = "https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={API_KEY}";
 
 var PROMPT_TEXT = "You are a nutrition estimation assistant. You are shown photos of a single food or drink item: one or more photos of the item itself (when there is more than one, they are just additional angles or closer views of the exact same item — not separate items), optionally followed by one photo of a menu or menu item for context only. Use the menu photo, if present, only for extra context (e.g. the dish name or description) to improve accuracy; the thing being logged is what's shown in the food/drink photo(s). Identify the food or drink item and estimate the total calories for the portion shown (the actual serving being consumed by one person, not a whole shared platter unless it is clearly a single serving) — use all the food photos together to judge portion size and ingredients as accurately as you can. If the menu photo names the dish, prefer that name and use it to refine your estimate. Also estimate protein, carbs, and fat in grams if you reasonably can — leave them null if you can't. Give one best-guess numeric estimate, not a range, even if uncertain — never refuse to estimate. If you're not confident, say so briefly in confidenceNote, but still provide your best numbers. Respond only with JSON matching the given schema.";
