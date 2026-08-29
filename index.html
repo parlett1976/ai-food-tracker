@@ -183,7 +183,7 @@ label {
   margin-top: var(--space-1);
 }
 input[type="text"], input[type="number"], input[type="password"],
-input[type="datetime-local"], select {
+input[type="datetime-local"], select, textarea {
   width: 100%;
   min-height: var(--touch-min);
   font-size: var(--fs-base);
@@ -196,6 +196,7 @@ input[type="datetime-local"], select {
   -webkit-appearance: none;
 }
 input[type="number"] { -moz-appearance: textfield; }
+textarea { font-family: inherit; resize: vertical; }
 .field { margin-bottom: var(--space-5); }
 .field-row { display: flex; gap: var(--space-3); }
 .field-row > .field { flex: 1; }
@@ -543,6 +544,13 @@ input.input-error {
     </section>
 
     <section class="section">
+      <div class="field">
+        <label for="fieldUserNote">Anything that might help the AI? (optional)</label>
+        <textarea id="fieldUserNote" rows="2" placeholder="e.g. chicken tikka masala, no rice, small portion"></textarea>
+      </div>
+    </section>
+
+    <section class="section">
       <div id="analyzingRow" class="analyzing-row hidden">
         <div class="spinner" aria-hidden="true"></div>
         <span>Analyzing your photo &mdash; just a few seconds&hellip;</span>
@@ -687,7 +695,7 @@ input.input-error {
       </div>
     </div>
 
-    <p style="text-align:center; opacity:0.55; font-weight:700; font-size:var(--fs-sm); margin-top:var(--space-4);">App version: 2026-08-29-3</p>
+    <p style="text-align:center; opacity:0.55; font-weight:700; font-size:var(--fs-sm); margin-top:var(--space-4);">App version: 2026-08-29-4</p>
   </div>
 
   <input type="file" id="mainPhotoInput" accept="image/*" class="hidden">
@@ -1210,11 +1218,14 @@ var exifModule = (function () {
    ========================================================================= */
 var geminiModule = (function () {
 
-  function buildRequestBody(mainB64, extraB64Array, menuB64) {
+  function buildRequestBody(mainB64, extraB64Array, menuB64, userNote) {
     var parts = [
-      { text: PROMPT_TEXT },
-      { inline_data: { mime_type: "image/jpeg", data: mainB64 } }
+      { text: PROMPT_TEXT }
     ];
+    if (userNote) {
+      parts.push({ text: "The user typed this note to help identify the item — treat it as a helpful hint, not a substitute for looking at the photo(s): \"" + userNote + "\"" });
+    }
+    parts.push({ inline_data: { mime_type: "image/jpeg", data: mainB64 } });
     (extraB64Array || []).forEach(function (b64) {
       parts.push({ text: "Additional photo of the same food/drink item, for a more accurate estimate:" });
       parts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } });
@@ -1267,8 +1278,8 @@ var geminiModule = (function () {
     return "Couldn't read the photo automatically (HTTP " + status + detail + ") — enter manually.";
   }
 
-  function analyzePhoto(mainB64, extraB64Array, menuB64, apiKey) {
-    var body = buildRequestBody(mainB64, extraB64Array, menuB64);
+  function analyzePhoto(mainB64, extraB64Array, menuB64, userNote, apiKey) {
+    var body = buildRequestBody(mainB64, extraB64Array, menuB64, userNote);
     var resp;
     return callModel(MODEL_PRIMARY, body, apiKey)
       .then(function (r) {
@@ -1422,7 +1433,7 @@ function cacheEls() {
     "stepsInput", "entryList", "entryEmptyState", "btnLogFood",
     "screen-addEdit", "addEditTitle", "btnCloseAddEdit",
     "mainPhotoPreview", "btnPickMainPhoto", "extraPhotosRow", "btnAddExtraPhoto",
-    "menuPhotoPreview", "btnPickMenuPhoto",
+    "menuPhotoPreview", "btnPickMenuPhoto", "fieldUserNote",
     "analyzingRow", "aiBanner", "btnAnalyze", "btnSkipAI",
     "confirmSection", "fieldItemName", "typeFood", "typeDrink",
     "fieldCalories", "btnToggleMacros", "macrosFields",
@@ -1612,6 +1623,7 @@ function resetAddEditForm() {
   el.btnAddExtraPhoto.classList.add("hidden");
   el.menuPhotoPreview.classList.add("hidden");
   el.menuPhotoPreview.src = "";
+  el.fieldUserNote.value = "";
   el.btnAnalyze.disabled = true;
   el.analyzingRow.classList.add("hidden");
   el.aiBanner.classList.add("hidden");
@@ -1717,6 +1729,7 @@ function openEditEntry(id) {
     }
     addEditState.extraURLs = addEditState.extraBlobs.map(function (b) { return imageModule.makeObjectURL(b); });
     renderExtraPhotos();
+    el.fieldUserNote.value = entry.userNote || "";
 
     el.fieldItemName.value = entry.itemName || "";
     setTypeToggle(entry.type === "drink" ? "drink" : "food");
@@ -2018,7 +2031,8 @@ function wireAddEditEvents() {
         var menuB64Promise = addEditState.menuBlob ? imageModule.blobToBase64(addEditState.menuBlob) : Promise.resolve(null);
         return Promise.all(extraB64Promises).then(function (extraB64Array) {
           return menuB64Promise.then(function (menuB64) {
-            return geminiModule.analyzePhoto(mainB64, extraB64Array, menuB64, apiKey);
+            var userNote = el.fieldUserNote.value.trim();
+            return geminiModule.analyzePhoto(mainB64, extraB64Array, menuB64, userNote, apiKey);
           });
         });
       });
@@ -2075,6 +2089,7 @@ function wireAddEditEvents() {
       mainPhotoBlob: addEditState.mainBlob || null,
       menuPhotoBlob: addEditState.menuBlob || null,
       extraPhotoBlobs: (addEditState.extraBlobs || []).slice(),
+      userNote: el.fieldUserNote.value.trim() || null,
       source: addEditState.source,
       updatedAt: nowIso
     };
